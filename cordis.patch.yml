@@ -1,0 +1,9 @@
+# dsh-approval-center bundle patch layer.
+#
+# Host plane is intentionally a no-op: this plugin is browser-only
+# (dsh.client platform=web). The entry exists so the cordis loader
+# activates the package and ClientModuleRegistry picks up the
+# dsh.client declaration, serving client/client.js at /plugins.
+- insert:
+    - id: approval-center
+      name: dsh-approval-center

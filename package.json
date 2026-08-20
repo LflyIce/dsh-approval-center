@@ -1,0 +1,46 @@
+{
+  "name": "dsh-approval-center",
+  "version": "0.1.0",
+  "description": "Persistent approval center dock for DeepSeek Harness (DSH): pending tool approvals and agent questions stay reachable across background-tab throttling, missed events, and reconnects.",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "deepseek",
+    "plugin",
+    "approval",
+    "permissions",
+    "authorization",
+    "web",
+    "ui"
+  ],
+  "author": "LflyIce",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LflyIce/dsh-approval-center.git"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": ["slots"]
+    }
+  }
+}
