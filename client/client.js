@@ -10,21 +10,24 @@ window.__ModuleLoader__.load({
 		var jsx = reactJsxRuntime.jsx;
 		var jsxs = reactJsxRuntime.jsxs;
 		var useState = react.useState;
+		var useEffect = react.useEffect;
+		var useLayoutEffect = react.useLayoutEffect;
+		var useRef = react.useRef;
 		var useCallback = react.useCallback;
 		var Button = primitives.Button;
 
-		/* ===== styles (theme variables, QueueDock-compatible anchoring) ===== */
+		/* ===== styles (amber, QueueDock-compatible theme variables) ===== */
 		var CSS = [
-			".dshac-dock{box-sizing:border-box;width:calc(100% - var(--dsh-composer-side-clearance) - var(--dsh-composer-side-clearance) - var(--dsh-composer-dock-inset) - var(--dsh-composer-dock-inset));max-width:calc(var(--dsh-composer-card-max-width) - var(--dsh-composer-dock-inset) - var(--dsh-composer-dock-inset));margin:0 auto calc(0px - var(--dsh-composer-stack-gap) - 3px);padding:0 var(--dsh-composer-dock-inset);flex:none}",
-			".dshac-panel{background:var(--dsw-specific-tip);border-radius:12px 12px 0 0;width:100%;padding:2px 0;position:relative;overflow:hidden;border:1px solid rgba(245,158,11,.45);border-bottom:none}",
-			".dshac-header{box-sizing:border-box;width:100%;min-height:36px;color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:8px;align-items:center;gap:10px;padding:4px 12px;display:flex}",
-			".dshac-header:focus-visible{outline:2px solid var(--dsw-alias-label-tertiary);outline-offset:-2px}",
-			".dshac-lead{flex:none;place-items:center;display:grid;font-size:15px;line-height:1}",
-			".dshac-count{min-width:0;font-family:Inter,var(--dsw-font-family);flex:auto;font-size:13px;font-weight:600;line-height:24px;color:#b45309}",
-			".dshac-hint{min-width:0;font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;max-width:50%}",
-			".dshac-chevron{width:14px;height:14px;color:var(--dsw-alias-label-tertiary);flex:none;place-items:center;display:grid;transition:transform .15s ease}",
-			".dshac-chevron.dshac-open{transform:rotate(180deg)}",
-			".dshac-list{margin:0;padding:0 6px 6px;list-style:none}",
+			".dshac-wrap{position:relative;display:inline-flex;flex:none}",
+			".dshac-pill{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:24px;padding:0 10px;border-radius:999px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.12);color:#b45309;font-family:Inter,var(--dsw-font-family);font-size:12px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap}",
+			".dshac-pill:hover{background:rgba(245,158,11,.2)}",
+			".dshac-pill:focus-visible{outline:2px solid var(--dsw-alias-label-tertiary);outline-offset:1px}",
+			".dshac-dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;animation:dshac-pulse 1.1s ease-in-out infinite alternate}",
+			"@keyframes dshac-pulse{0%{opacity:.45}to{opacity:1}}",
+			".dshac-pop{position:fixed;z-index:90;width:min(400px,calc(100vw - 16px));box-sizing:border-box;background:var(--dsw-specific-tip,#fff);border:1px solid rgba(245,158,11,.45);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.24);overflow:hidden;text-align:left}",
+			".dshac-pop-head{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;color:#b45309;font-family:Inter,var(--dsw-font-family);font-size:13px;font-weight:600}",
+			".dshac-pop-hint{flex:1;min-width:0;font-size:11px;font-weight:400;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+			".dshac-list{margin:0;padding:0 6px 6px;list-style:none;max-height:min(340px,50vh);overflow:auto}",
 			".dshac-row{box-sizing:border-box;border-radius:8px;align-items:stretch;gap:10px;width:100%;padding:8px 8px 8px 12px;display:flex;box-shadow:inset 0 1px 0 var(--dsw-alias-border-l1);background:rgba(245,158,11,.07)}",
 			".dshac-row:first-child{box-shadow:none}",
 			".dshac-body{min-width:0;flex:auto;display:flex;flex-direction:column;gap:3px;justify-content:center}",
@@ -64,16 +67,25 @@ window.__ModuleLoader__.load({
 			return text ? String(text).slice(0, 120) : "";
 		}
 
-		/* ===== main dock component ===== */
-		function ApprovalCenterDock(props) {
+		/* ===== main header action component =====
+		 * Registered in `conversation.session.header.actions` — the session
+		 * header row, which stays rendered even while the official
+		 * ApprovalPanel / QuestionComposer take over the composer chain
+		 * (they hide the composer fallback, and everything inside it
+		 * including `conversation.input.dock`, via display:none). */
+		function ApprovalCenterHeaderAction(props) {
 			var useSession = props.useSession;
 			var pending = (typeof useSession === "function" ? useSession(function (s) { return s && s.pending; }) : undefined) || [];
-			var openState = useState(true);
+			var openState = useState(false);
 			var open = openState[0], setOpen = openState[1];
 			var busyState = useState({});
 			var busy = busyState[0], setBusy = busyState[1];
 			var errorState = useState({});
 			var errors = errorState[0], setErrors = errorState[1];
+			var btnRef = useRef(null);
+			var popRef = useRef(null);
+			var posState = useState(null);
+			var pos = posState[0], setPos = posState[1];
 
 			var approvals = [];
 			var questions = [];
@@ -82,9 +94,54 @@ window.__ModuleLoader__.load({
 				if (w && w.kind === "approval") approvals.push(w);
 				else if (w && w.kind === "question") questions.push(w);
 			}
-			if (approvals.length === 0 && questions.length === 0) return null;
+			var total = approvals.length + questions.length;
 
-			var answer = useCallback(function (wait, outcome) {
+			/* auto-open when work arrives (0 → N) — the return-from-background case */
+			var prevTotalRef = useRef(0);
+			useEffect(function () {
+				if (total > 0 && prevTotalRef.current === 0) setOpen(true);
+				prevTotalRef.current = total;
+			}, [total]);
+
+			/* fixed-position anchor: recompute against the pill button */
+			var measure = useCallback(function () {
+				var el = btnRef.current;
+				if (!el) return;
+				var r = el.getBoundingClientRect();
+				setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 416)) });
+			}, []);
+			useLayoutEffect(function () {
+				if (!open) { setPos(null); return; }
+				measure();
+				window.addEventListener("resize", measure);
+				document.addEventListener("scroll", measure, true);
+				return function () {
+					window.removeEventListener("resize", measure);
+					document.removeEventListener("scroll", measure, true);
+				};
+			}, [open, measure, total]);
+
+			/* close on Escape / outside click */
+			useEffect(function () {
+				if (!open) return;
+				var onKey = function (e) { if (e.key === "Escape") setOpen(false); };
+				var onDown = function (e) {
+					var t = e.target;
+					if (popRef.current && popRef.current.contains(t)) return;
+					if (btnRef.current && btnRef.current.contains(t)) return;
+					setOpen(false);
+				};
+				document.addEventListener("keydown", onKey);
+				document.addEventListener("mousedown", onDown);
+				return function () {
+					document.removeEventListener("keydown", onKey);
+					document.removeEventListener("mousedown", onDown);
+				};
+			}, [open]);
+
+			if (total === 0) return null;
+
+			var answer = function (wait, outcome) {
 				var key = wait.key;
 				setBusy(function (b) { var n = Object.assign({}, b); n[key] = true; return n; });
 				setErrors(function (e) { var n = Object.assign({}, e); delete n[key]; return n; });
@@ -105,7 +162,7 @@ window.__ModuleLoader__.load({
 						setErrors(function (e) { var n = Object.assign({}, e); n[key] = String((err && err.message) || err); return n; });
 						setBusy(function (b) { var n = Object.assign({}, b); delete n[key]; return n; });
 					});
-			}, []);
+			};
 
 			var rows = [];
 			approvals.forEach(function (wait) {
@@ -165,42 +222,42 @@ window.__ModuleLoader__.load({
 				}, wait.key));
 			});
 
-			var total = approvals.length;
-			var headText = total > 0
-				? "待审批 " + total + (questions.length > 0 ? " · 待回答 " + questions.length : "")
+			var headText = approvals.length > 0
+				? "待审批 " + approvals.length + (questions.length > 0 ? " · 待回答 " + questions.length : "")
 				: "待回答 " + questions.length;
 
-			return jsx("div", {
-				className: "dshac-dock",
-				children: jsxs("div", {
-					className: "dshac-panel",
-					children: [
-						jsxs("button", {
-							type: "button",
-							className: "dshac-header",
-							onClick: function () { setOpen(!open); },
-							"aria-expanded": open,
-							children: [
-								jsx("span", { className: "dshac-lead", children: total > 0 ? "⚠️" : "❓" }),
-								jsx("span", { className: "dshac-count", children: headText }),
-								jsx("span", { className: "dshac-hint", children: "审批中心 · 切后台也不会丢" }),
-								jsx("span", {
-									className: "dshac-chevron" + (open ? " dshac-open" : ""),
-									children: jsx("svg", {
-										viewBox: "0 0 16 16",
-										width: "14",
-										height: "14",
-										fill: "none",
-										stroke: "currentColor",
-										strokeWidth: "1.5",
-										children: jsx("path", { d: "M3 6l5 5 5-5", strokeLinecap: "round", strokeLinejoin: "round" })
-									})
-								})
-							]
-						}),
-						open ? jsx("ul", { className: "dshac-list", children: rows }) : null
-					]
-				})
+			return jsxs("div", {
+				className: "dshac-wrap",
+				children: [
+					jsxs("button", {
+						type: "button",
+						ref: btnRef,
+						className: "dshac-pill",
+						onClick: function () { setOpen(!open); },
+						"aria-expanded": open,
+						children: [
+							jsx("span", { className: "dshac-dot" }),
+							jsx("span", { children: headText }),
+							jsx("span", { children: open ? "▾" : "▴" })
+						]
+					}),
+					open && pos ? jsxs("div", {
+						ref: popRef,
+						className: "dshac-pop",
+						style: { top: pos.top + "px", left: pos.left + "px" },
+						children: [
+							jsxs("div", {
+								className: "dshac-pop-head",
+								children: [
+									jsx("span", { children: approvals.length > 0 ? "⚠️" : "❓" }),
+									jsx("span", { children: headText }),
+									jsx("span", { className: "dshac-pop-hint", children: "审批中心 · 切后台也不会丢" })
+								]
+							}),
+							jsx("ul", { className: "dshac-list", children: rows })
+						]
+					}) : null
+				]
 			});
 		}
 
@@ -209,12 +266,12 @@ window.__ModuleLoader__.load({
 			name: "dsh-approval-center",
 			inject: ["slots"],
 			apply: function (ctx) {
-				ctx.slots.inject("conversation.input.dock", function () {
+				ctx.slots.inject("conversation.session.header.actions", function () {
 					return ctx.slots.register({
-						name: "conversation.input.dock",
+						name: "conversation.session.header.actions",
 						id: "approval-center",
-						order: 5
-					}, ApprovalCenterDock);
+						order: 10
+					}, ApprovalCenterHeaderAction);
 				});
 			}
 		};
