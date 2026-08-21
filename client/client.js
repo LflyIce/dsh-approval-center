@@ -16,10 +16,15 @@ window.__ModuleLoader__.load({
 		var useCallback = react.useCallback;
 		var Button = primitives.Button;
 
+		/* ===== self-check: visible in console, handle on window ===== */
+		try { console.log("[dshac] module loaded, Button:", typeof Button); } catch (e) {}
+		if (typeof window !== "undefined") window.__dshac = { version: 3, props: null };
+
 		/* ===== styles (amber, QueueDock-compatible theme variables) ===== */
 		var CSS = [
 			".dshac-wrap{position:relative;display:inline-flex;flex:none}",
 			".dshac-pill{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:24px;padding:0 10px;border-radius:999px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.12);color:#b45309;font-family:Inter,var(--dsw-font-family);font-size:12px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap}",
+			".dshac-pill-idle{border-color:var(--dsw-alias-border-l2,rgba(0,0,0,.12));background:transparent;color:var(--dsw-alias-label-tertiary)}",
 			".dshac-pill:hover{background:rgba(245,158,11,.2)}",
 			".dshac-pill:focus-visible{outline:2px solid var(--dsw-alias-label-tertiary);outline-offset:1px}",
 			".dshac-dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;animation:dshac-pulse 1.1s ease-in-out infinite alternate}",
@@ -74,6 +79,7 @@ window.__ModuleLoader__.load({
 		 * (they hide the composer fallback, and everything inside it
 		 * including `conversation.input.dock`, via display:none). */
 		function ApprovalCenterHeaderAction(props) {
+			try { console.log("[dshac] header action mounted, props:", Object.keys(props).join(","), "useSession:", typeof props.useSession, "useSessions:", typeof props.useSessions); window.__dshac.props = Object.keys(props); } catch (e) {}
 			var useSession = props.useSession;
 			var pending = (typeof useSession === "function" ? useSession(function (s) { return s && s.pending; }) : undefined) || [];
 			var openState = useState(false);
@@ -139,7 +145,29 @@ window.__ModuleLoader__.load({
 				};
 			}, [open]);
 
-			if (total === 0) return null;
+			if (total === 0) {
+				/* idle: quiet gray badge so the plugin's aliveness is visible */
+				return jsxs("div", {
+				className: "dshac-wrap",
+				children: [
+					jsxs("button", {
+						type: "button",
+						className: "dshac-pill dshac-pill-idle",
+						onClick: function () { setOpen(!open); },
+						"aria-expanded": open,
+						children: ["🔔 0"]
+					}),
+					open && pos ? jsxs("div", {
+						ref: popRef,
+						className: "dshac-pop",
+						style: { top: pos.top + "px", left: pos.left + "px" },
+						children: [
+							jsxs("div", { className: "dshac-pop-head", children: ["✅ 暂无待审批", jsx("span", { className: "dshac-pop-hint", children: "审批中心待命中" })] })
+						]
+					}) : null
+				]
+			});
+			}
 
 			var answer = function (wait, outcome) {
 				var key = wait.key;
